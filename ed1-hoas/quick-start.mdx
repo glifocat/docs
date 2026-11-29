@@ -7,12 +7,16 @@ description: "Set up your ED1 board with ESPHome and Home Assistant."
 
 Before you begin, make sure you have the following:
 
-- [Home Assistant](https://www.home-assistant.io/) with the [ESPHome Add-on](https://esphome.io/guides/getting_started_hassio.html) installed
+- [Home Assistant](https://www.home-assistant.io/) with the [ESPHome Add-on](https://esphome.io/guides/getting_started_hassio.html) installed (ESPHome **2026.1.0 or later**)
 - ED1 Citilab board (Rev 1.0 or Rev 2.3)
 - USB-C cable
 - [CP210x USB driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) installed on your computer (required for USB communication with the board)
 
 Core packages work on both board revisions. Some peripherals, such as the stepper motor package, are designed for a specific revision. See the [hardware overview](/ed1-hoas/hardware/overview) for differences between Rev 1.0 and Rev 2.3.
+
+<Tip>
+Don't want to clone the repository? Pull the packages straight from GitHub instead: see [Remote packages](/ed1-hoas/esphome/remote-packages). You still need Steps 2 and 5.
+</Tip>
 
 ## Step 1: Clone the repository
 
@@ -47,6 +51,8 @@ python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(3
 
 If you plan to use MQTT, also fill in the optional MQTT fields (`mqtt_broker`, `mqtt_user`, `mqtt_password`).
 
+Keep the key names exactly as in the sample: the sample configs read them with `!secret` and pass them to the packages as substitutions.
+
 ## Step 3: Choose a sample configuration
 
 Pick the sample YAML that best fits your use case:
@@ -54,9 +60,12 @@ Pick the sample YAML that best fits your use case:
 | File | Description |
 | ---- | ----------- |
 | `ed1-message.sample.yaml` | Message display with chat log (recommended for first-time setup) |
-| `ed1-mqtt.sample.yaml` | Dashboard with MQTT messaging |
-| `ed1-status.sample.yaml` | Status display showing WiFi, sensors, uptime, and optional IR |
-| `ed1-ir-blaster.sample.yaml` | IR learning remote with 6 slots (Rev 1.0 only) |
+| `ed1-scene-deck.sample.yaml` | 6-button Home Assistant action deck with live display labels |
+| `ed1-mqtt.sample.yaml` | Terminal-style monitor for MQTT messages |
+| `ed1-status.sample.yaml` | Status dashboard: temperature, light, signal and uptime |
+| `ed1-smartir-detector.yaml` | Finds the SmartIR code of a remote (Rev 2.3; `-rev1` variant for Rev 1.0) |
+
+More samples (stepper demos, a hardware self-test, a Wokwi simulator build) are listed in [Sample configurations](/ed1-hoas/esphome/samples).
 
 ## Step 4: Install on your device
 
@@ -72,3 +81,9 @@ Then, in the Home Assistant ESPHome add-on:
 ## Step 5: Add to Home Assistant
 
 Once the device boots and connects to your WiFi network, Home Assistant will auto-discover it. Go to **Settings > Devices & Services** and accept the new integration to add all entities from the board.
+
+## Next steps
+
+- If a touch button fires on its own or doesn't react, see *Touch buttons* in [ESPHome configuration](/ed1-hoas/esphome/configuration)
+- To check every peripheral after flashing, run the [hardware self-test](/ed1-hoas/esphome/samples#hardware-self-test)
+- What changed between releases: [CHANGELOG](https://github.com/glifocat/ed1-hoas/blob/main/CHANGELOG.md)
