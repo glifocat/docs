@@ -1,0 +1,95 @@
+---
+title: "Sample configurations"
+description: "Ready-to-flash ED1 configs: displays, a Home Assistant scene deck, SmartIR detection, stepper demos, a hardware self-test, and a Wokwi simulator build."
+---
+
+Every sample is a complete device config at the root of the [repository](https://github.com/glifocat/ed1-hoas). Copy one, rename it, change the `substitutions` block, and flash it with `esphome run <your-config>.yaml`.
+
+## Displays and Home Assistant
+
+| File | Description |
+| ---- | ----------- |
+| `ed1-message.sample.yaml` | Message display with chat log (recommended for first-time setup) |
+| `ed1-scene-deck.sample.yaml` | 6-button Home Assistant action deck with live display labels |
+| `ed1-mqtt.sample.yaml` | Terminal-style monitor for MQTT messages |
+| `ed1-status.sample.yaml` | Status dashboard: temperature, light, signal and uptime |
+
+## SmartIR
+
+| File | Description |
+| ---- | ----------- |
+| `ed1-smartir-detector.yaml` | Identifies the SmartIR device code of a remote (Rev 2.3) |
+| `ed1-smartir-detector-rev1.yaml` | Same, for Rev 1.0 boards (IR receiver on GPIO33) |
+
+See [SmartIR integration](/ed1-hoas/esphome/smartir).
+
+## Stepper motors
+
+These need the two 28BYJ-48 motors on the MCP23009 expander.
+
+| File | Description |
+| ---- | ----------- |
+| `ed1-robot-demo.yaml` | Menu-driven robot demo: forward, turns, spins, a dance and a square path. UP/DOWN to navigate, OK to run, X to stop |
+| `ed1-stepper-test.yaml` | Stepper test and calibration: each button moves a motor a set number of steps |
+| `ed1-gpio-test.yaml` | MCP23009 diagnostic: toggles the expander pins one by one to check which coil each one drives |
+
+## Testing and development
+
+| File | Description |
+| ---- | ----------- |
+| `ed1-hardware-test.yaml` | Guided self-test of every onboard peripheral in about 2 minutes |
+| `ed1-wokwi.yaml` | Status dashboard for the Wokwi simulator, no hardware needed |
+
+## Scene deck
+
+The scene deck turns the ED1 into a physical Home Assistant remote, with no automations to write and no entity IDs to copy.
+
+1. Flash `ed1-scene-deck.sample.yaml`.
+2. Import the companion blueprint, `ha/blueprints/ed1_scene_deck.yaml`:
+
+   [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fglifocat%2Fed1-hoas%2Fblob%2Fmain%2Fha%2Fblueprints%2Fed1_scene_deck.yaml)
+
+3. Create an automation from the blueprint. Enter the deck's `device_name` (for example `ed1-deck`) and pick an action per button: scenes, scripts, or any action sequence. Several decks can share the blueprint, with one automation each.
+4. Edit the button labels on the deck's device page in Home Assistant. Type the text and **press Enter** to commit; the field sends nothing until you do. The display updates live.
+
+Each press fires an `esphome.deck_button` event with `button` (`up`, `down`, `left`, `right`, `ok`, `x`) and `device`. When Home Assistant is not connected, the deck plays an error tone instead.
+
+<Note>
+In v1.1.0 the label entities were renamed to "Up Label" … "X Label" to stop Home Assistant from showing the device name twice. If you upgrade an existing deck, the stored labels reset to "-" after flashing; enter them again once.
+</Note>
+
+## Hardware self-test
+
+Flash `ed1-hardware-test.yaml` after an ESPHome upgrade or a change to `packages/`. The instructions appear on the display, and the touch buttons confirm each step:
+
+1. **WiFi** (automatic): connects within 20 seconds
+2. **Display**: colour bars, a 1 px border and an "R" in the top-right corner
+3. **LED matrix**: skipped, it is an optional accessory
+4. **Buzzer**: a scale that repeats every 6 seconds
+5. **Touch** (automatic): press each button when prompted
+6. **Light sensor** (automatic): cover the sensor or shine a light on it
+7. **IR receiver** (automatic): press any button on any remote
+8. **Summary**: on the display and as PASS/FAIL lines in the log
+
+Press OK to confirm a step and LEFT to fail it and move on. Hold OK for 1.5 seconds to restart.
+
+## Wokwi simulator
+
+`ed1-wokwi.yaml` runs the status dashboard on an emulated ESP32 in [Wokwi](https://wokwi.com). It executes the same compiled firmware you would flash to a board.
+
+```bash
+esphome compile ed1-wokwi.yaml
+wokwi-cli wokwi --timeout 120000
+```
+
+You can also use the Wokwi VS Code extension. Differences from a real ED1:
+
+- The buttons are plain GPIO pushbuttons (`packages/buttons-gpio.yaml`, same pins and IDs), because Wokwi does not emulate capacitive touch
+- WiFi uses Wokwi's open network, so no `secrets.yaml` is needed and the API is unencrypted
+- No Bluetooth proxy, stepper motors or LED matrix
+
+With the simulation running, add the device to Home Assistant through the ESPHome integration at `localhost`, port `6053`. Full setup: [`wokwi/README.md`](https://github.com/glifocat/ed1-hoas/blob/main/wokwi/README.md).
+
+## Experimental
+
+`ed1-gambita.yaml` is a proof of concept, not a supported sample: an ambient status panel for a voice assistant, hardwired to one private setup. See [`docs/voice-status-panel.md`](https://github.com/glifocat/ed1-hoas/blob/main/docs/voice-status-panel.md) in the repository.

@@ -1,225 +1,78 @@
 ---
 title: "SmartIR integration"
-description: "Control IR devices from Home Assistant using the ED1 board as a SmartIR bridge."
+description: "Use the ED1 to find the SmartIR device code for your remote controls."
 ---
 
-This guide explains how to integrate the ED1 board with [SmartIR](https://github.com/smartHomeHub/SmartIR) to control IR devices from Home Assistant.
-
-## What is SmartIR?
-
-SmartIR is a Home Assistant integration that lets you control climate devices, fans, and media players via infrared. It uses a database with thousands of predefined IR codes.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    RC["Remote\ncontrol"] -->|IR| ED1["ED1\nSmartIR Bridge"]
-    ED1 -->|WiFi| HA["Home Assistant\n+ SmartIR"]
-    HA -->|Services| ED1
-    ED1 -->|IR| DEV["TV / A-C\netc."]
-```
+[SmartIR](https://github.com/smartHomeHub/SmartIR) is a Home Assistant integration that controls climate devices, fans and media players over infrared, using a database of predefined IR codes. To set up a device in SmartIR you need its **device code**. The ED1 SmartIR detector finds it for you: point a remote at the board and the display shows the brand and the matching SmartIR code.
 
 ## Required hardware
 
-### ED1 Rev 1.0 (recommended)
+| Revision | IR receiver | IR transmitter |
+| -------- | ----------- | -------------- |
+| Rev 2.3 | GPIO35 | Not available (needs an external module) |
+| Rev 1.0 | GPIO33 | GPIO32 (experimental, untested) |
 
-- **IR Receiver**: GPIO33
-- **IR Transmitter**: GPIO32 (built-in IR LED)
-- **Capability**: Full RX + TX
+## Install the detector
 
-### ED1 Rev 2.3
+Pick the config for your board revision:
 
-- **IR Receiver**: GPIO35
-- **IR Transmitter**: Not available (requires external module)
-- **Capability**: Receive only
-
-## Configuration
-
-### 1. Install the firmware
-
-Copy `ed1-smartir-bridge.yaml` to your ESPHome directory and compile:
+| File | Board |
+| ---- | ----- |
+| `ed1-smartir-detector.yaml` | Rev 2.3 |
+| `ed1-smartir-detector-rev1.yaml` | Rev 1.0 |
 
 ```bash
-esphome run ed1-smartir-bridge.yaml
+esphome run ed1-smartir-detector.yaml
 ```
 
-### 2. Configure pins for your board revision
+The two files are the same except for the IR receiver pin. You can also use `ed1-smartir-detector.yaml` on a Rev 1.0 board by uncommenting `ir_receiver_pin: "GPIO33"` in its `substitutions`.
 
-For **Rev 1.0** (edit the YAML file):
+## Detect a code
 
-```yaml
-substitutions:
-  ir_receiver_pin: "GPIO33"
-  # Uncomment the following line:
-  ir_transmitter_pin: "GPIO32"
+1. Point the remote at the ED1 and press any button.
+2. The display shows the detected brand, the SmartIR code and the raw data (address and command, or the data word).
+3. The buzzer beeps when the signal matches a known brand.
 
-packages:
-  # ... other packages ...
-  ir_tx: !include packages/ir-transmitter.yaml # Uncomment this line
-```
+Every received signal is also logged (`dump: all`), so you can read the raw codes in the ESPHome logs.
 
-For **Rev 2.3**:
+### Recognised remotes
 
-```yaml
-substitutions:
-  ir_receiver_pin: "GPIO35"
-  # No transmitter available
-```
+| Detected as | SmartIR code | Matched on |
+| ----------- | ------------ | ---------- |
+| LG TV | 1060 | NEC address `0x0400`, `0x0004` or `0xFB04`, or LG data starting with `0x20DF` |
+| Samsung TV | 1020 / 1040 | NEC address `0x0707`, `0x7070` or `0xFA05`, or Samsung data starting with `0xE0E0` |
+| Sony | 1010 | Any Sony signal |
+| Yamaha AV | 1120 | NEC address `0x7E81` or `0x7881` |
+| Philips | 1110 | Any RC5 signal |
+| OEM / Projector | none (generic NEC) | NEC address `0xFF00` |
 
-### 3. Install SmartIR in Home Assistant
+Anything else shows as "NEC Generic", "LG (Other)" or "Samsung (Other)" with the code "Unknown". The list is a small subset: check the [SmartIR code database](https://github.com/smartHomeHub/SmartIR) for your exact model, using the raw data on the display.
 
-#### Option A: HACS (recommended)
+### Looking up unknown codes
 
-1. Install [HACS](https://hacs.xyz/)
-2. Go to HACS > Integrations
-3. Search for "SmartIR" and install it
-4. Restart Home Assistant
+`scripts/ir_shazam.py` reads the board's serial log, picks up each captured NEC or LG code and searches the [Flipper Zero IR database](https://github.com/logickworkshop/Flipper-IRDB) on GitHub for matching remote files.
 
-#### Option B: Manual
+## Use the code in SmartIR
 
-```bash
-cd config/custom_components
-git clone https://github.com/smartHomeHub/SmartIR.git
-```
+1. Install SmartIR, through [HACS](https://hacs.xyz/) or manually; see the [SmartIR documentation](https://github.com/smartHomeHub/SmartIR).
+2. Use the detected code as `device_code` in your SmartIR `climate`, `fan` or `media_player` entry.
 
-### 4. Configure SmartIR
+SmartIR also needs a controller that sends the codes. The detector configs only receive. This repository does not include a SmartIR transmitter config yet:
 
-Add the following to your `configuration.yaml`:
-
-```yaml
-smartir:
-
-climate:
-  - platform: smartir
-    name: Aire Acondicionado Sala
-    unique_id: ac_sala
-    device_code: 1060 # Your model's code
-    controller_data:
-      service: esphome.ed1_smartir_bridge_send_ir_nec
-      address: 0x4004
-    temperature_sensor: sensor.temperatura_sala
-    humidity_sensor: sensor.humedad_sala
-
-fan:
-  - platform: smartir
-    name: Ventilador Dormitorio
-    unique_id: fan_dorm
-    device_code: 1020
-    controller_data:
-      service: esphome.ed1_smartir_bridge_send_ir_nec
-      address: 0x0707
-
-media_player:
-  - platform: smartir
-    name: TV Salón
-    unique_id: tv_salon
-    device_code: 1060
-    controller_data:
-      service: esphome.ed1_smartir_bridge_send_ir_nec
-      address: 0x0400
-```
-
-## Using the bridge
-
-### Capturing IR codes
-
-#### Method 1: Learn mode (on the device)
-
-1. Press the "IR Learn Mode" button in Home Assistant
-2. Select a slot (0-9)
-3. Point your remote at the ED1 and press a button
-4. The code is saved automatically
-
-#### Method 2: Events in Home Assistant
-
-1. Open **Developer Tools > Events**
-2. Listen for the `esphome.ed1_ir_received` event
-3. Press any button on your remote
-4. You will see the received code data
-
-### Sending IR codes
-
-#### From HA services
-
-```yaml
-service: esphome.ed1_smartir_bridge_send_ir_nec
-data:
-  address: 16388 # 0x4004 in decimal
-  command: 2295 # 0x08F7 in decimal
-```
-
-```yaml
-service: esphome.ed1_smartir_bridge_send_ir_lg
-data:
-  data: 551489775 # LG code in decimal
-```
-
-#### From learned slots
-
-Use the "IR Send Slot X" buttons to send previously saved codes.
-
-## Available entities
-
-All entity IDs are prefixed with `ed1_smartir_bridge_`.
-
-| Entity | Type | Description |
-| ------ | ---- | ----------- |
-| `text.…last_ir_protocol` | Text | Last detected protocol |
-| `text.…last_ir_code` | Text | Last received code |
-| `sensor.…ir_activity_count` | Sensor | Received code counter |
-| `button.…ir_learn_mode` | Button | Activate learn mode |
-| `button.…ir_learn_stop` | Button | Stop learn mode |
-| `button.…ir_send_slot_0` | Button | Send code from slot 0 |
-
-## Available services
-
-All service IDs are prefixed with `esphome.ed1_smartir_bridge_`.
-
-| Service | Description | Parameters |
-| ------- | ----------- | ---------- |
-| `…send_ir_nec` | Send NEC code | `address`, `command` |
-| `…send_ir_lg` | Send LG code | `data` |
-| `…send_ir_samsung` | Send Samsung code | `data` |
-| `…send_ir_sony` | Send Sony code | `data`, `nbits` |
-| `…send_ir_rc5` | Send RC5 code | `address`, `command` |
-| `…start_learn_mode` | Start learn mode | `slot` (0-9) |
-| `…stop_learn_mode` | Stop learn mode | - |
-
-## Finding device codes
-
-### SmartIR database
-
-Visit [smartir.readthedocs.io](https://smartir.readthedocs.io) for the full list of supported codes.
-
-### Common codes
-
-| Device | Brand   | SmartIR code   | Protocol  |
-| ------ | ------- | -------------- | --------- |
-| TV     | LG      | 1060           | NEC/LG    |
-| TV     | Samsung | 1020, 1040     | Samsung   |
-| TV     | Sony    | 1010           | Sony      |
-| A/C    | LG      | 1060           | NEC       |
-| A/C    | Samsung | 1200           | NEC       |
-
-### Capturing custom codes
-
-If your device is not in the database:
-
-1. Use the ED1 learn mode
-2. Capture each button on the remote
-3. Note the `address` and `command` values
-4. Create a JSON configuration file for SmartIR
+- **Rev 2.3** has no IR emitter. Use another controller supported by SmartIR, or add an external IR LED module.
+- **Rev 1.0** has an emitter on GPIO32. `packages/ir-transmitter.yaml` sets it up, but it is **experimental and untested** on hardware. The package header shows how to send a code with `remote_transmitter.transmit_nec`.
 
 ## Troubleshooting
 
-### Not receiving IR codes
+### Nothing shows on the display when I press the remote
 
-- Verify that the RX pin is correctly configured
+- Check that the IR receiver pin matches your board revision (GPIO35 on Rev 2.3, GPIO33 on Rev 1.0)
 - Make sure the IR receiver is not obstructed
-- Check that the remote has battery
+- Check the remote's battery
+- Look at the ESPHome logs: if raw codes appear there, the signal arrives but no handler matched it
 
 ### Not sending IR codes (Rev 1.0)
 
-- Verify that the IR transmitter is uncommented in the YAML
+- `packages/ir-transmitter.yaml` must be included in your config
 - Use your phone camera to check if the IR LED blinks
 - Make sure the ED1 is within range of the target device

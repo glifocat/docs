@@ -42,6 +42,8 @@
             "icon": "code",
             "pages": [
               "ed1-hoas/esphome/configuration",
+              "ed1-hoas/esphome/remote-packages",
+              "ed1-hoas/esphome/samples",
               "ed1-hoas/esphome/home-assistant",
               "ed1-hoas/esphome/smartir"
             ]
