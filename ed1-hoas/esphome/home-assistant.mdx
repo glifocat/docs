@@ -7,7 +7,11 @@ How to use the ED1 board with Home Assistant.
 
 ## Available entities
 
-After adding the device, these entities become available:
+After adding the device, these entities become available.
+
+<Note>
+Entity IDs are built from the `friendly_name` substitution in your device config, because every package names its entities `${friendly_name} <Entity>`. The IDs on this page assume `friendly_name: ED1`. With `friendly_name: ED1 Kitchen` you get `binary_sensor.ed1_kitchen_button_up`, `sensor.ed1_kitchen_light_level`, and so on. Check **Settings > Devices & Services > ESPHome** for the exact IDs on your board.
+</Note>
 
 ### Lights
 
@@ -15,11 +19,14 @@ After adding the device, these entities become available:
 |-----------|------|-------------|
 | `light.ed1_led_matrix` | RGB Light | 32x8 LED matrix |
 
-### Switches
+### Buzzer
 
 | Entity ID | Type | Description |
 |-----------|------|-------------|
-| `switch.ed1_buzzer` | Switch | Buzzer on/off control |
+| `number.ed1_volume` | Number | Buzzer volume: 0 = off, 1 = low, 2 = medium, 3 = high. Persists across reboots |
+| `button.ed1_beep` | Button | Play a short beep |
+| `button.ed1_alert` | Button | Play the alert sound |
+| `button.ed1_success` | Button | Play the success sound |
 
 ### Sensors
 
@@ -29,6 +36,8 @@ After adding the device, these entities become available:
 | `sensor.ed1_wifi_signal` | Sensor | dBm | WiFi signal strength |
 | `sensor.ed1_cpu_temperature` | Sensor | °C | ESP32 internal temperature |
 | `sensor.ed1_uptime` | Sensor | s | Device uptime |
+
+The light sensor and the LED matrix entities (`light.ed1_led_matrix`, `text.ed1_matrix_text`) only exist when your config includes `packages/sensors.yaml` and `packages/led-matrix.yaml`.
 
 ### Binary sensors (touch buttons)
 
@@ -52,6 +61,14 @@ After adding the device, these entities become available:
 | Entity ID | Type | Description |
 |-----------|------|-------------|
 | `text_sensor.ed1_ip_address` | Text Sensor | Device IP address |
+| `text_sensor.ed1_wifi_ssid` | Text Sensor | Connected WiFi network |
+
+### Display theme (requires display-settings package)
+
+| Entity ID | Type | Description |
+|-----------|------|-------------|
+| `number.ed1_color_theme` | Number | Palette: 0 = TE Orange, 1 = Cyber, 2 = Mono Green, 3 = Ocean |
+| `text_sensor.ed1_theme_name` | Text Sensor | Name of the active palette |
 
 ### Stepper motors (requires stepper package)
 
@@ -64,6 +81,8 @@ After adding the device, these entities become available:
 | `button.ed1_motor_2_cw` | Button | Motor 2 clockwise 512 steps |
 | `button.ed1_motor_2_ccw` | Button | Motor 2 counter-clockwise 512 steps |
 | `button.ed1_motors_stop` | Button | Stop motors and power down coils |
+| `number.ed1_motor_speed` | Number | Delay between steps in ms (1 to 10, lower is faster) |
+| `button.ed1_motor_diagnostic` | Button | Log the MCP23009 registers |
 
 **Note**: 512 steps = 1 full rotation (360°)
 
@@ -81,7 +100,7 @@ title: ED1 Board
 entities:
   - entity: light.ed1_led_matrix
   - entity: text.ed1_matrix_text
-  - entity: switch.ed1_buzzer
+  - entity: number.ed1_volume
   - entity: sensor.ed1_light_level
   - entity: sensor.ed1_cpu_temperature
   - entity: sensor.ed1_wifi_signal
@@ -256,14 +275,9 @@ trigger:
     entity_id: binary_sensor.motion_sensor
     to: "on"
 action:
-  - service: switch.turn_on
+  - service: button.press
     target:
-      entity_id: switch.ed1_buzzer
-  - delay:
-      milliseconds: 200
-  - service: switch.turn_off
-    target:
-      entity_id: switch.ed1_buzzer
+      entity_id: button.ed1_alert
 ```
 
 ### Stepper motor control
@@ -391,17 +405,18 @@ sensor:
 ```
 
 ### Entity naming
-Entity IDs are derived from `name` fields. To customize:
+Entity IDs are derived from the entity `name`, and the packages build every name from `${friendly_name}`. To rename one entity, extend it in your device config:
 ```yaml
 sensor:
-  - platform: internal_temperature
+  - id: !extend cpu_temp
     name: "ED1 CPU Temp"  # becomes sensor.ed1_cpu_temp
 ```
 
 ### Multiple boards
-For multiple ED1 boards, change the device name:
+For multiple ED1 boards, give each config its own substitutions. Do not set `esphome: name:` directly; `packages/core.yaml` reads it from `device_name`:
 ```yaml
-esphome:
-  name: ed1-kitchen
+substitutions:
+  device_name: ed1-kitchen
   friendly_name: ED1 Kitchen
+  ap_ssid: ED1-Kitchen-Rescue
 ```

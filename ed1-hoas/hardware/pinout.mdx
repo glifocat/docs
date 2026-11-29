@@ -161,6 +161,10 @@ GPIO21 (SDA), GPIO22 (SCL).
 - **Count**: 256 LEDs (32 columns x 8 rows)
 - **Layout**: Serpentine (zigzag) pattern
 
+<Warning>
+GPIO12 is the original design pin, but a hardware check in July 2026 was inconclusive: a panel lit up on the D2 header when GPIO12 and GPIO25 were driven together, while single-pin builds on either pin stayed dark. If your matrix stays dark, try the D1 to D4 headers and GPIO12, GPIO25, GPIO32 and GPIO26. GPIO12 is also the MTDI strapping pin, so a panel that pulls the data line high at reset stops the board from booting.
+</Warning>
+
 ### Pixel mapping
 
 ```text
